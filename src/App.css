@@ -18,7 +18,7 @@
 
 .page__subtitle {
     margin: 0;
-    color: #888;
+    color: var(--muted);
 }
 
 .toolbar {
@@ -30,11 +30,16 @@
 
 .btn {
     border-radius: 8px;
-    border: 1px solid #3a3a3a;
+    border: 1px solid var(--border);
     padding: 0.5rem 0.9rem;
-    background: #1a1a1a;
-    color: inherit;
+    background: var(--bg);
+    color: var(--fg);
     cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+    background: var(--accent);
+    color: white;
 }
 
 .theme {
@@ -47,7 +52,7 @@
 .search {
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid #333;
+    border-top: 1px solid var(--border);
 }
 
 .search__controls {
@@ -58,11 +63,34 @@
 }
 
 .search__results {
-    color: #888;
+    color: var(--muted);
 }
 
 .contacts {
     margin-top: 1.5rem;
+}
+
+.contacts__pagination {
+    margin-top: 1rem;
+}
+
+.pagination__controls {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+.pagination__info {
+    color: var(--muted);
+    min-width: 100px;
+    text-align: center;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .contacts__grid {
@@ -75,10 +103,10 @@
 }
 
 .contact-card {
-    border: 1px solid #333;
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 1rem;
-    background: #111;
+    background: var(--bg);
 }
 
 .contact-card__name {
@@ -89,12 +117,12 @@
 .contact-card__email,
 .contact-card__phone {
     margin: 0.1rem 0;
-    color: #aaa;
+    color: var(--muted);
 }
 
 .form {
     margin-top: 2rem;
-    border-top: 1px solid #333;
+    border-top: 1px solid var(--border);
     padding-top: 1rem;
 }
 
@@ -113,10 +141,16 @@
 input,
 select {
     border-radius: 8px;
-    border: 1px solid #3a3a3a;
+    border: 1px solid var(--border);
     padding: 0.5rem 0.75rem;
-    background: #1a1a1a;
-    color: inherit;
+    background: var(--bg);
+    color: var(--fg);
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .form__actions {
@@ -126,7 +160,7 @@ select {
 
 .page__footer {
     margin-top: 3rem;
-    color: #777;
+    color: var(--muted);
     text-align: center;
 }
 

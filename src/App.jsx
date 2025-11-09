@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
+import Contact from "./components/Contact/Contact";
 
 const FALLBACK_CONTACTS = [
     {
@@ -30,12 +31,51 @@ const App = () => {
     useEffect(() => {}, []);
 
     const [query, setQuery] = useState("");
+    
+    // Pagination state - track current page (0-based index)
+    const [currentPage, setCurrentPage] = useState(0);
 
     const [form, setForm] = useState({ name: "", phone: "", email: "" });
+    
     function handleSubmit(e) {
         e.preventDefault();
-        // Add contact submission logic here
+        
+        // Check if name is at least 2 characters
+        if (form.name.length < 2) {
+            return;
+        }
+        
+        // Check if phone is filled in
+        if (!form.phone) {
+            return;
+        }
+        
+        // Check if email has @ (if email is provided)
+        if (form.email && !form.email.includes("@")) {
+            return;
+        }
+        
+        // Create new contact with a unique ID
+        const maxId = contacts.length > 0 ? Math.max(...contacts.map(c => c.id)) : 0;
+        const newContact = {
+            id: maxId + 1,
+            name: form.name,
+            phone: form.phone,
+            email: form.email || "",
+        };
+        
+        // Add new contact to the top of the list
+        setContacts([newContact, ...contacts]);
+        
+        // Clear the form
+        setForm({ name: "", phone: "", email: "" });
+        
+        // Go to first page to show the new contact
+        setCurrentPage(0);
     }
+    
+    // Show one contact at a time - get the contact at the current page number
+    const currentContact = contacts[currentPage];
 
     return (
         <main className="page" data-testid="page-root">
@@ -68,6 +108,38 @@ const App = () => {
 
             <section className="contacts" aria-labelledby="contacts-heading">
                 <h2 id="contacts-heading">Contacts</h2>
+                {currentContact ? (
+                    <div className="contacts__pagination">
+                        <Contact 
+                            name={currentContact.name}
+                            phone={currentContact.phone}
+                            email={currentContact.email}
+                        />
+                        <div className="pagination__controls">
+                            <button
+                                className="btn"
+                                type="button"
+                                onClick={() => setCurrentPage(currentPage - 1)}
+                                disabled={currentPage === 0}
+                            >
+                                Previous
+                            </button>
+                            <span className="pagination__info">
+                                Page {currentPage + 1} of {contacts.length}
+                            </span>
+                            <button
+                                className="btn"
+                                type="button"
+                                onClick={() => setCurrentPage(currentPage + 1)}
+                                disabled={currentPage === contacts.length - 1}
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <p>No contacts to display</p>
+                )}
             </section>
 
             <section className="form" aria-labelledby="form-heading">
