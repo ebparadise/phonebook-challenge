@@ -28,54 +28,116 @@ const App = () => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
-    useEffect(() => {}, []);
+    useEffect(() => {
+        let isMounted = true;
+
+        async function loadContacts() {
+            setLoading(true);
+            try {
+                const response = await fetch("/data/contacts.json");
+                if (!response.ok) {
+                    throw new Error(`Request failed with status ${response.status}`);
+                }
+                const data = await response.json();
+
+                if (isMounted && Array.isArray(data) && data.length > 0) {
+                    setContacts(data);
+                    setError(null);
+                } else if (isMounted) {
+                    setContacts(FALLBACK_CONTACTS);
+                    setError("No contacts found. Showing starter contacts instead.");
+                }
+            } catch (fetchError) {
+                if (isMounted) {
+                    setContacts(FALLBACK_CONTACTS);
+                    setError("Could not load contacts. Showing starter contacts instead.");
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadContacts();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
 
     const [query, setQuery] = useState("");
     
-    // Pagination state - track current page (0-based index)
     const [currentPage, setCurrentPage] = useState(0);
-
     const [form, setForm] = useState({ name: "", phone: "", email: "" });
+    const [formErrors, setFormErrors] = useState({});
     
+    const normalizedQuery = query.trim().toLowerCase();
+    const digitsQuery = normalizedQuery.replace(/\D/g, "");
+
+    const filteredContacts = useMemo(() => {
+        if (!normalizedQuery) {
+            return contacts;
+        }
+
+        return contacts.filter((contact) => {
+            const nameMatch = contact.name.toLowerCase().includes(normalizedQuery);
+            const phoneDigits = contact.phone.replace(/\D/g, "");
+            const phoneMatch =
+                digitsQuery.length > 0
+                    ? phoneDigits.includes(digitsQuery)
+                    : contact.phone.toLowerCase().includes(normalizedQuery);
+            return nameMatch || phoneMatch;
+        });
+    }, [contacts, normalizedQuery, digitsQuery]);
+
+    useEffect(() => {
+        if (currentPage >= filteredContacts.length && filteredContacts.length > 0) {
+            setCurrentPage(0);
+        }
+    }, [filteredContacts.length, currentPage]);
+
     function handleSubmit(e) {
         e.preventDefault();
-        
-        // Check if name is at least 2 characters
-        if (form.name.length < 2) {
+
+        const trimmedName = form.name.trim();
+        const trimmedPhone = form.phone.trim();
+        const trimmedEmail = form.email.trim();
+
+        const errors = {};
+
+        if (trimmedName.length < 2) {
+            errors.name = "Name must be at least 2 characters.";
+        }
+
+        if (!trimmedPhone) {
+            errors.phone = "Phone number is required.";
+        }
+
+        if (trimmedEmail && !trimmedEmail.includes("@")) {
+            errors.email = "Email must include @.";
+        }
+
+        if (Object.keys(errors).length > 0) {
+            setFormErrors(errors);
             return;
         }
-        
-        // Check if phone is filled in
-        if (!form.phone) {
-            return;
-        }
-        
-        // Check if email has @ (if email is provided)
-        if (form.email && !form.email.includes("@")) {
-            return;
-        }
-        
-        // Create new contact with a unique ID
-        const maxId = contacts.length > 0 ? Math.max(...contacts.map(c => c.id)) : 0;
+
         const newContact = {
-            id: maxId + 1,
-            name: form.name,
-            phone: form.phone,
-            email: form.email || "",
+            id: Date.now(),
+            name: trimmedName,
+            phone: trimmedPhone,
+            email: trimmedEmail,
         };
-        
-        // Add new contact to the top of the list
-        setContacts([newContact, ...contacts]);
-        
-        // Clear the form
+
+        setContacts((prev) => [newContact, ...prev]);
         setForm({ name: "", phone: "", email: "" });
-        
-        // Go to first page to show the new contact
+        setFormErrors({});
         setCurrentPage(0);
     }
-    
-    // Show one contact at a time - get the contact at the current page number
-    const currentContact = contacts[currentPage];
+
+    const totalResults = filteredContacts.length;
+    const currentContact = filteredContacts[currentPage];
 
     return (
         <main className="page" data-testid="page-root">
@@ -99,8 +161,8 @@ const App = () => {
                 </div>
 
                 <p className="search__results" data-testid="results-count">
-                    Showing {contacts.length}{" "}
-                    {contacts.length === 1 ? "result" : "results"}
+                    Showing {totalResults}{" "}
+                    {totalResults === 1 ? "result" : "results"}
                     {loading ? " (loading...)" : ""}
                     {error ? ` (error: ${error})` : ""}
                 </p>
@@ -125,13 +187,13 @@ const App = () => {
                                 Previous
                             </button>
                             <span className="pagination__info">
-                                Page {currentPage + 1} of {contacts.length}
+                                Page {currentPage + 1} of {totalResults}
                             </span>
                             <button
                                 className="btn"
                                 type="button"
                                 onClick={() => setCurrentPage(currentPage + 1)}
-                                disabled={currentPage === contacts.length - 1}
+                                disabled={currentPage >= totalResults - 1}
                             >
                                 Next
                             </button>
@@ -151,10 +213,23 @@ const App = () => {
                             id="name"
                             name="name"
                             value={form.name}
-                            onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            onChange={(e) => {
+                                setForm({ ...form, name: e.target.value });
+                                if (formErrors.name) {
+                                    setFormErrors((prev) => {
+                                        const { name, ...rest } = prev;
+                                        return rest;
+                                    });
+                                }
+                            }}
                             required
                             minLength={2}
                         />
+                        {formErrors.name ? (
+                            <span className="field__error" role="alert">
+                                {formErrors.name}
+                            </span>
+                        ) : null}
                     </div>
                     <div className="field">
                         <label htmlFor="phone">Phone</label>
@@ -164,11 +239,22 @@ const App = () => {
                             inputMode="tel"
                             placeholder="(555) 555-5555"
                             value={form.phone}
-                            onChange={(e) =>
-                                setForm({ ...form, phone: e.target.value })
-                            }
+                            onChange={(e) => {
+                                setForm({ ...form, phone: e.target.value });
+                                if (formErrors.phone) {
+                                    setFormErrors((prev) => {
+                                        const { phone, ...rest } = prev;
+                                        return rest;
+                                    });
+                                }
+                            }}
                             required
                         />
+                        {formErrors.phone ? (
+                            <span className="field__error" role="alert">
+                                {formErrors.phone}
+                            </span>
+                        ) : null}
                     </div>
                     <div className="field">
                         <label htmlFor="email">Email</label>
@@ -177,10 +263,21 @@ const App = () => {
                             name="email"
                             type="email"
                             value={form.email}
-                            onChange={(e) =>
-                                setForm({ ...form, email: e.target.value })
-                            }
+                            onChange={(e) => {
+                                setForm({ ...form, email: e.target.value });
+                                if (formErrors.email) {
+                                    setFormErrors((prev) => {
+                                        const { email, ...rest } = prev;
+                                        return rest;
+                                    });
+                                }
+                            }}
                         />
+                        {formErrors.email ? (
+                            <span className="field__error" role="alert">
+                                {formErrors.email}
+                            </span>
+                        ) : null}
                     </div>
                     <div className="form__actions">
                         <button className="btn" type="submit" data-testid="btn-add">
